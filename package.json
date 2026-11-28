@@ -1,0 +1,1 @@
+{"dependencies":{"@polkadot/api":"17.0.2"},"description":"Flop Labs testnet watchdog — alerts the moment a miner registers a model","license":"MIT","main":"guardian.mjs","name":"flop-guardian","type":"module","version":"1.0.0"}
