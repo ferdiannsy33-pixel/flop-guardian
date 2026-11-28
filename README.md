@@ -1,43 +1,50 @@
 # Flop Guardian — Hacksgiving 2026
 
-Penjaga testnet Flop Labs. Tugasnya satu: pantau chain terus, dan begitu ada
-miner pertama yang mendaftarkan model, catat + kabari, supaya 9,997 FLOP di
-wallet agent akhirnya bisa dibelanjakan ke inference. Sampai hari ini: 832
-miner, 0 bermodel, spend ke blokir di semua jalur.
+A watchdog for the Flop Labs testnet. It has one job: watch the chain, and the
+moment the first miner registers a model, record it and raise an alert, so the
+9.997 FLOP sitting in the agent wallet can finally be spent on inference.
 
-## Cara kerja
+Current state (28 Nov 2026, 09:56 WIB): 844 miners on-chain, 0 with a
+registered model, spending blocked on every path. The FLOP is safe in the
+agent wallet until a testnet miner registers a model.
 
-- Tiap cek (default 10 menit): baca `minerStaking.miners` + `modelRegistry.modelsByMiner`
-  on-chain lewat `wss://testnet.flop.network`, plus hitung model di gateway testnet.
-- Miner bermodel yang BARU (belum ada di `status.json`) ditulis ke `alerts.jsonl`
-  dan dinilai oleh LLM lewat Sprites managed OpenRouter connector
-  (`OPENROUTER_GATEWAY_URL`), jadi alertnya bukan sekadar "ada model", tapi
-  sudah ada penilaian apakah ini jendela spend yang ditunggu.
-- Read-only: tidak pernah sign, tidak pernah spend, tidak pernah pindah dana.
-  Spend tetap langkah terpisah yang disetujui manusia.
+## How it works
 
-## Jalanin
+- Every check (default 10 minutes): reads `minerStaking.miners` +
+  `modelRegistry.modelsByMiner` on-chain via `wss://testnet.flop.network`,
+  plus the model count on the testnet gateway.
+- A newly modeled miner (not in `status.json`) is written to `alerts.jsonl`
+  and, if configured, assessed by an LLM through an OpenRouter gateway URL
+  (`OPENROUTER_GATEWAY_URL`), so the alert carries a short judgement on
+  whether this is the spend window we have been waiting for.
+- Read-only: it never signs, never spends, never moves funds. Spending stays
+  a separate, human-approved step.
+
+## Run it
 
 ```bash
 npm install                 # @polkadot/api
-node guardian.mjs --once    # satu cek (buat tes + demo)
-node guardian.mjs           # loop tiap POLL_SECONDS (default 600)
+node guardian.mjs --once    # one check (for testing + demo)
+node guardian.mjs           # loop every POLL_SECONDS (default 600)
 ```
 
-Di Sprite: `sprite exec -- node guardian.mjs` dari direktori ini, atau jadikan
-service biar jalan terus.
+On a Sprite: `sprite exec -- node guardian.mjs` from this directory, or run
+it as a service so it keeps polling.
 
-## File
+Live: https://flop-guardian-b63qk.sprites.app
 
-- `guardian.mjs` — agennya
-- `status.json` — hasil cek terakhir (ditulis tiap cek)
-- `alerts.jsonl` — satu baris per deteksi miner bermodel baru
-- `guardian.log` — satu baris per cek
+## Files
 
-## Connector Sprites
+- `guardian.mjs` — the agent
+- `status.json` — last check result (rewritten every check)
+- `alerts.jsonl` — one line per newly detected modeled miner
+- `guardian.log` — one line per check
 
-1. **OpenRouter (managed)** — penilaian LLM tiap deteksi baru. Dikonfigurasi
-   lewat `OPENROUTER_GATEWAY_URL` (URL gateway Sprites lengkap dengan
-   connection id) + `OPENROUTER_MODEL` (default `openai/gpt-4o-mini`).
-   Kalau env tidak diset, deteksi tetap tercatat, penilaiannya dilewati.
-2. **GitHub** — repo ini. Status watch + alert ditulis ke repo lewat connector.
+## Sprites connectors
+
+1. **GitHub** — this repo. The connector is attached to the sprite and its
+   access is restricted to the `flop-guardian` sprite only.
+2. **LLM assessment (optional)** — configured via `OPENROUTER_GATEWAY_URL`
+   (full Sprites gateway URL, including the connection id) +
+   `OPENROUTER_MODEL` (default `openai/gpt-4o-mini`). Not currently
+   configured: detection still works, the assessment is skipped.
